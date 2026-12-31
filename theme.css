@@ -1,0 +1,35 @@
+.root {
+ -fx-base:#ffffff; -fx-background:#f5f5f5; -fx-accent:#393939;
+ -fx-font-family:"Microsoft YaHei UI"; -fx-font-size:13px;
+ -fx-focus-color:#747474; -fx-faint-focus-color:transparent;
+ -fx-selection-bar:#dedede; -fx-selection-bar-non-focused:#ededed;
+}
+.label,.check-box { -fx-text-fill:#515151; }
+#brand { -fx-font-family:"Segoe UI"; -fx-font-weight:bold; -fx-font-size:26px; -fx-text-fill:#181818; }
+#welcome { -fx-font-size:21px; -fx-text-fill:#222222; -fx-font-weight:bold; }
+.button,.menu-button,.text-field {
+ -fx-background-color:white; -fx-text-fill:#212121; -fx-padding:8 12;
+ -fx-border-color:#d6d6d6; -fx-border-radius:6; -fx-background-radius:6; -fx-min-height:36;
+}
+.text-field { -fx-prompt-text-fill:#777777; }
+.menu-button { -fx-padding:2 6; }
+.button,.menu-button { -fx-cursor:hand; }
+.button:hover,.menu-button:hover { -fx-background-color:#eaeaea; }
+.text-field:focused { -fx-border-color:#555555; }
+#primary,#stop { -fx-text-fill:white; -fx-background-color:#242424; -fx-border-color:transparent; -fx-font-weight:bold; }
+#primary:hover,#stop:hover { -fx-background-color:#444444; }
+#stats { -fx-text-fill:#555555; -fx-padding:0 4; }
+#hex { -fx-font-family:Consolas; -fx-font-size:14px; }
+.table-view,.text-area { -fx-background-color:white; -fx-border-color:#dddddd; -fx-border-radius:7; -fx-background-radius:7; -fx-padding:1; }
+.table-row-cell { -fx-cell-size:33px; -fx-background-color:white; }
+.table-row-cell:odd:filled { -fx-background-color:#fafafa; }
+.table-row-cell:filled:hover { -fx-background-color:#efefef; }
+.table-row-cell:filled:selected { -fx-background-color:#dbdbdb; }
+.table-cell { -fx-alignment:center-left; -fx-border-color:transparent; -fx-text-fill:#252525; -fx-padding:0 8; }
+.column-header,.column-header-background,.filler { -fx-size:38px; -fx-background-color:#eeeeee; }
+.column-header .label { -fx-alignment:center-left; -fx-padding:0 8; -fx-text-fill:#333333; }
+.text-area .content { -fx-padding:15; -fx-background-color:white; }
+.split-pane,.split-pane-divider { -fx-background-color:transparent; -fx-padding:0; }
+.split-pane-divider { -fx-padding:4; }
+.menu-item:focused { -fx-background-color:#333333; }
+.menu-item:focused .label { -fx-text-fill:white; }
