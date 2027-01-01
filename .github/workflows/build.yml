@@ -1,51 +1,225 @@
-name: NetCat Cross Platform Build
+
+name: NetCat CrossPlatform Build and Release
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     tags:
       - 'v*'
+
+  pull_request:
+    branches:
+      - main
+
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  JAVA_VERSION: '21'
+  ISS_FILE: 'setup.iss'
+
 jobs:
   build:
-    name: Build - ${{ matrix.os }}
+    name: Build - ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - windows-latest
-          - ubuntu-latest
-          - macos-latest
+        include:
+          - os: windows-latest
+            platform: Windows-x64
+
+          - os: ubuntu-latest
+            platform: Linux-x64
+
+          - os: ubuntu-24.04-arm
+            platform: Linux-arm64
+
+          - os: macos-15-intel
+            platform: macOS-x64
+
+          - os: macos-15
+            platform: macOS-arm64
 
     steps:
+
+      # 1. 下载项目源码
       - name: Checkout source
         uses: actions/checkout@v6
 
+      # 2. 安装 Java
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: ${{ env.JAVA_VERSION }}
           cache: maven
 
+      # 3. 显示构建环境
+      - name: Check environment
+        run: |
+          java -version
+          mvn -version
+
+      # 4. 安装 Linux 抓包依赖
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libpcap-dev fakeroot
 
+      # 5. Maven 编译
       - name: Build NetCat
         run: mvn -B clean package
 
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      # 6. 准备程序及依赖
+      - name: Prepare distribution
+        shell: bash
+        run: |
+          mkdir -p dist/lib
+          cp target/*.jar dist/
+          mvn -B dependency:copy-dependencies \
+            -DincludeScope=runtime \
+            -DoutputDirectory="${GITHUB_WORKSPACE}/dist/lib"
+
+          if [ -f README.md ]; then
+            cp README.md dist/
+          fi
+
+          if [ -f LICENSE ]; then
+            cp LICENSE dist/
+          fi
+
+      # 7. 上传各平台 Java 程序
+      - name: Upload Java distribution
+        uses: actions/upload-artifact@v7
         with:
-          name: NetCat-${{ matrix.os }}
-          path: target/*.jar
+          name: NetCat-${{ matrix.platform }}
+          path: dist/
           if-no-files-found: error
+          retention-days: 30
+
+      # 8. 安装 Inno Setup
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+          }
+
+      # 9. 编译 Windows EXE 安装包
+      - name: Compile Windows Installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+
+          if (!(Test-Path $iscc)) {
+            throw "Inno Setup compiler not found"
+          }
+
+          if (!(Test-Path $env:ISS_FILE)) {
+            throw "Inno Setup script not found: $env:ISS_FILE"
+          }
+
+          $output = Join-Path $env:GITHUB_WORKSPACE "installer"
+          New-Item -ItemType Directory -Force -Path $output
+
+          & $iscc "/O$output" $env:ISS_FILE
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          Get-ChildItem $output
+
+      # 10. 上传 Windows EXE
+      - name: Upload Windows Installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: NetCat-Windows-Installer
+          path: installer/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+
+      # 1. 下载所有编译产物
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      # 2. 整理发布文件
+      - name: Prepare release files
+        shell: bash
+        run: |
+          set -e
+          mkdir -p release
+
+          VERSION="${GITHUB_REF_NAME}"
+
+          for dir in artifacts/*; do
+            name=$(basename "$dir")
+
+            if [ "$name" = "NetCat-Windows-Installer" ]; then
+              cp "$dir"/*.exe release/
+            else
+              (
+                cd "$dir"
+                zip -r "../../release/${name}-${VERSION}.zip" .
+              )
+            fi
+          done
+
+          ls -lh release/
+
+      # 3. 生成 SHA256 校验文件
+      - name: Generate SHA256 checksums
+        run: |
+          cd release
+          sha256sum *.zip *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # 4. 自动发布 GitHub Release
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+
+            gh release upload "$GITHUB_REF_NAME" release/* \
+              --repo "$GITHUB_REPOSITORY" --clobber
+
+          else
+
+            gh release create "$GITHUB_REF_NAME" release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "NetCat $GITHUB_REF_NAME" \
+              --generate-notes \
+              --verify-tag
+
+          fi
