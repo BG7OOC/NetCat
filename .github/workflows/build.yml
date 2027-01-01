@@ -13,6 +13,12 @@ on:
       - main
 
   workflow_dispatch:
+    inputs:
+      build_linux_arm64:
+        description: 'Enable experimental Linux ARM64 build'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +28,11 @@ env:
   ISS_FILE: 'NETCAT.ISS'
 
 jobs:
+
+  # ==============================
+  # 1. 多平台构建
+  # ==============================
+
   build:
     name: Build - ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
@@ -37,9 +48,6 @@ jobs:
           - os: ubuntu-latest
             platform: Linux-x64
 
-          - os: ubuntu-24.04-arm
-            platform: Linux-arm64
-
           - os: macos-15-intel
             platform: macOS-x64
 
@@ -48,11 +56,9 @@ jobs:
 
     steps:
 
-      # 下载项目源码
       - name: Checkout source
         uses: actions/checkout@v6
 
-      # 配置 Java 环境
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
@@ -60,24 +66,20 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
 
-      # 检查编译环境
       - name: Check environment
         run: |
           java -version
           mvn -version
 
-      # 安装 Linux 依赖
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libpcap-dev fakeroot
 
-      # 编译 Java 项目
       - name: Build NetCat
-        run: mvn -B clean package
+        run: mvn -U -B clean package
 
-      # 准备程序及运行依赖
       - name: Prepare distribution
         shell: bash
         run: |
@@ -102,7 +104,6 @@ jobs:
           echo "Distribution files:"
           ls -lh dist/
 
-      # 上传各平台 Java 程序
       - name: Upload Java distribution
         uses: actions/upload-artifact@v6
         with:
@@ -111,7 +112,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # 安装 Inno Setup
+      # ==============================
+      # Windows Inno Setup
+      # ==============================
+
       - name: Install Inno Setup
         if: runner.os == 'Windows'
         shell: pwsh
@@ -121,7 +125,6 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 
           if (!(Test-Path $iscc)) {
-            Write-Host "Installing Inno Setup..."
             choco install innosetup -y --no-progress
 
             if ($LASTEXITCODE -ne 0) {
@@ -135,7 +138,6 @@ jobs:
 
           Write-Host "Inno Setup is ready."
 
-      # 自动寻找 NETCAT.ISS 并编译
       - name: Compile Windows Installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -143,10 +145,6 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-
-          if (!(Test-Path $iscc)) {
-            throw "Inno Setup compiler not found"
-          }
 
           $iss = Join-Path $env:GITHUB_WORKSPACE $env:ISS_FILE
 
@@ -163,7 +161,7 @@ jobs:
             )
 
             if ($scripts.Count -eq 0) {
-              throw "NETCAT.ISS not found in repository"
+              throw "NETCAT.ISS not found"
             }
 
             if ($scripts.Count -gt 1) {
@@ -174,16 +172,16 @@ jobs:
             $iss = $scripts[0].FullName
           }
 
-          Write-Host "Using ISS file: $iss"
+          Write-Host "Using ISS: $iss"
 
-          $output = Join-Path $env:GITHUB_WORKSPACE "installer-output"
+          $output = Join-Path `
+            $env:GITHUB_WORKSPACE `
+            "installer-output"
 
           New-Item `
             -ItemType Directory `
             -Force `
             -Path $output | Out-Null
-
-          Write-Host "Compiling NetCat installer..."
 
           & $iscc "/O$output" $iss
 
@@ -202,11 +200,8 @@ jobs:
             throw "No EXE installer generated"
           }
 
-          Write-Host "Installer compilation successful!"
-
           $installers | Select-Object Name, Length
 
-      # 上传 Windows EXE 安装包
       - name: Upload Windows Installer
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v6
@@ -216,11 +211,78 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # 自动发布正式版本
+  # ==============================
+  # 2. Linux ARM64 实验性构建
+  # ==============================
+
+  linux-arm64:
+    name: Build - Linux ARM64 Experimental
+
+    if: github.event_name == 'workflow_dispatch' && inputs.build_linux_arm64
+
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    continue-on-error: true
+
+    steps:
+
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcap-dev
+
+      - name: Build Linux ARM64
+        run: mvn -U -B clean package
+
+      - name: Prepare distribution
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p dist/lib
+
+          cp target/*.jar dist/
+
+          mvn -B dependency:copy-dependencies \
+            -DincludeScope=runtime \
+            -DoutputDirectory="${GITHUB_WORKSPACE}/dist/lib"
+
+          if [ -f README.md ]; then
+            cp README.md dist/
+          fi
+
+          if [ -f LICENSE ]; then
+            cp LICENSE dist/
+          fi
+
+      - name: Upload Linux ARM64
+        uses: actions/upload-artifact@v6
+        with:
+          name: NetCat-Linux-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  # ==============================
+  # 3. 自动发布 Release
+  # ==============================
+
   release:
     name: Publish GitHub Release
     needs: build
+
     if: startsWith(github.ref, 'refs/tags/v')
+
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -229,13 +291,11 @@ jobs:
 
     steps:
 
-      # 下载全部编译产物
-      - name: Download all artifacts
+      - name: Download artifacts
         uses: actions/download-artifact@v7
         with:
           path: artifacts
 
-      # 整理发布文件
       - name: Prepare release files
         shell: bash
         run: |
@@ -246,6 +306,8 @@ jobs:
           VERSION="${GITHUB_REF_NAME}"
 
           for dir in artifacts/*; do
+
+            [ -d "$dir" ] || continue
 
             name=$(basename "$dir")
 
@@ -264,20 +326,18 @@ jobs:
 
           done
 
-          echo "Release files:"
           ls -lh release/
 
-      # 生成 SHA256 校验文件
       - name: Generate SHA256 checksums
         shell: bash
         run: |
+          set -e
           cd release
 
           sha256sum *.zip *.exe > SHA256SUMS.txt
 
           cat SHA256SUMS.txt
 
-      # 发布到 GitHub Releases
       - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -302,7 +362,6 @@ jobs:
 
           fi
 
-      # 输出发布结果
       - name: Release summary
         shell: bash
         run: |
@@ -310,6 +369,9 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Version: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "All platform builds completed." >> "$GITHUB_STEP_SUMMARY"
+          echo "Windows x64: JAR + EXE Installer" >> "$GITHUB_STEP_SUMMARY"
+          echo "Linux x64: ZIP" >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS Intel: ZIP" >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS ARM64: ZIP" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
