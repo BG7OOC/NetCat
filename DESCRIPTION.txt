@@ -1,0 +1,1 @@
+NetCat 是支持 Windows、Ubuntu、Debian 和 macOS 的中文网络分析工具，提供 IPv4/IPv6 采集、本机程序识别、HTTP 请求解析和 PCAP/PCAPNG 分析。

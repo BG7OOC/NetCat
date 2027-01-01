@@ -15,7 +15,7 @@ copy /Y http-demo.pcap stage\ || goto fail
 copy /Y demo.pcapng stage\ || goto fail
 copy /Y LICENSE-OpenJFX.txt stage\ || goto fail
 copy /Y LICENSE-JNA.txt stage\ || goto fail
-jpackage --app-version 2.2.0 --java-options "--enable-native-access=ALL-UNNAMED" --type app-image --name NetCat --input stage --dest dist --main-jar NetCat.jar --main-class Launcher --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.charsets,jdk.localedata || goto fail
+jpackage --app-version 2.3.0 --java-options "--enable-native-access=ALL-UNNAMED" --type app-image --name NetCat --input stage --dest dist --main-jar NetCat.jar --main-class Launcher --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.charsets,jdk.localedata || goto fail
 echo Ready: dist\NetCat\NetCat.exe
 if /I not "%~1"=="auto" pause
 exit /b 0

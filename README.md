@@ -1,75 +1,81 @@
-安装时默认勾选加入系统 PATH。重新打开终端后输入 NetCat 启动。仅在打包电脑需要 ISCC 命令时使用 Add-Inno-Path.bat，支持将 ISCC.exe 拖到脚本上。
+# NetCat 2.3
 
-# NetCat 2.2 | Windows x64
+中文桌面网络分析工具，使用 Java 21、JavaFX 和 JNA。支持 Windows、Ubuntu、Debian、macOS，提供实时本机流量分析和 PCAP/PCAPNG 离线查看。
 
-![Language](https://img.shields.io/badge/Language-Java-orange)
-![Platform](https://img.shields.io/badge/Platform-Windows-blue)
-![IPv6](https://img.shields.io/badge/Protocol-IPv4%20%2F%20IPv6-green)
+## 平台支持
 
-## 2.2 本机程序和图标
+| 平台 | 实时采集 | 程序归属 | 打包 |
+| --- | --- | --- | --- |
+| Windows x64 | IPv4 使用 Winsock，双栈使用系统 Packet Monitor | Windows 连接表与程序图标 | package.bat、Inno Setup |
+| Ubuntu / Debian x64、ARM64 | 系统 libpcap，IPv4 / IPv6 | lsof 快照，尝试读取桌面图标 | scripts/package.sh |
+| macOS Intel、Apple Silicon | 系统 libpcap，IPv4 / IPv6 | lsof 快照，尝试读取应用图标 | scripts/package.sh 生成 .app |
 
-完整解压到新目录。右键 run.bat 或安装后的 NetCat.exe，以管理员身份运行。开始采集后再用本机应用发起通信。将鼠标停在“本机程序”列上看方向、PID 和依据。打开 HTTP 请求窗口也可查看。图标由 Windows 从本机进程可执行文件读取，不能获取时显示字母或占位符。离线文件没有进程元数据，不会用当前系统状态反推历史程序。
+实时采集需要系统允许访问网卡。Linux 和 macOS 使用非混杂模式，列表仅保留地址与所选接口匹配的 IP 包。离线文件可包含其他链路数据。Windows 不需要 Wireshark 或 Npcap。
 
-- 右键某行可按程序文件名或 PID 过滤。输入 app:chrome、pid:1234、发出、接收、已识别、未识别。输入“发出 请求”只筛选已匹配本机发出的明文 HTTP 请求。按程序名为包含匹配，有空格时用 %20 代替。PID 可能被重用。
-- TCP 对照 Windows 连接表的本地和远端地址、端口匹配；UDP 根据本地端口及地址推测。共享与歧义端口不强行归属。使用短时连接表缓存，极短连接、端口重用、权限限制、队列延迟可能导致遗漏或误判。系统显示的是持有套接字的程序，代理、VPN、系统 DNS 服务和浏览器网络进程可能代表其他应用工作。无法定位具体网页标签或解密 HTTPS。
-- 分析概览按进程统计；CSV 含程序名、PID、方向和识别依据，不写入可执行文件路径。PCAPNG 仅保存报文，不保留此列。匿名统计不含进程信息。
-- 测试时建议先启动采集，再打开网页，试用 app:msedge 或 app:chrome。演示文件不含任何进程映射。Windows 真机图标提取与实时归属待验证。
+## Ubuntu / Debian
 
-## IPv6 快速体验
+安装完整 JDK 21 或更高版本，以及 libpcap、lsof、curl 和桌面运行库。以软件源提供的版本为准。Ubuntu 24.04 / Debian 13 可参考下面命令，较早版本可能使用 libpcap0.8 和 libgtk-3-0 包名。
 
-1. 点“IPv6 诊断 → 打开 IPv6 练习”。也可从“常用筛选”载入。6 个合成示例用于练习，未在网络发送。输入 IPv6、ICMPv6、扩展头、IPv6 异常、ip:2001:db8::1 或 ipv6 tcp port:443。点击“分析概览”看双栈包数和字节数。
-2. 诊断窗口列出本机地址。输入本人有权测试的 IPv6 单播地址或域名，点击测试发两次 Ping。默认 ::1 只检查本机协议栈，不经过物理网卡。链路本地目标可带 %数字接口编号。仅有 fe80 地址不能证明外网畅通。
-3. 以管理员权限启动，选择“双栈”或“IPv6”。若看不到，先检查 IPv6 地址和 PktMonApi.dll。只使用 Windows 自带组件。双栈需要同一网卡同时有两种地址。
-4. 支持逐跳选项、路由、目的选项、分片、AH 头识别。跳过非原子分片，不解密 ESP，不支持超大 IPv6 数据报。ICMPv6 显示类型、代码和部分消息字段，未验证校验和。
+```bash
+sudo apt update
+sudo apt install openjdk-21-jdk libpcap0.8t64 libgtk-3-0t64 lsof curl
+java -version
+javac -version
+bash scripts/build.sh
+bash scripts/run.sh
+```
 
-## 第一次使用
+若发行版仓库没有 JDK 21，请先安装适合该发行版的完整 JDK 21，并让 JAVA_HOME 和 PATH 指向它。旧系统的 libpcap 包名可通过 apt search libpcap 查询。
 
-完整解压到新目录。已安装 64 位 Java 21 或更高版本可直接双击 run.bat。无需安装额外抓包驱动。要生成带私有运行时的安装程序，请看下面的安装章节。
+抓包权限由内核和系统策略控制。普通账户可打开离线文件。实时采集若提示 Operation not permitted，请使用组织批准的抓包授权方式。Linux 需要相应的 CAP_NET_RAW 权限，某些配置还需 CAP_NET_ADMIN。不要给通用 java 可执行文件永久赋予网络能力。以 root 启动 GUI 会扩大权限并可能因桌面会话隔离而失败。
 
-1. 点「异常练习」再点「异常」，5 包中应显示 3 包。逐条查看 DNS 错误、HTTP 404、TCP 重置的解释。分析概览展示筛选结果的时间分布、协议和提示，点击导出匿名统计可得到不含地址、域名及报文的 TXT。
-2. 点「清屏」确认后打开「HTTP 请求练习」，双击第 1 行查看三段合并的请求。也可拖入自己的抓包文件。
-3. 右键某一行标记、复制或仅看同会话。这里以双向地址、端口和传输协议分组，可能合并先后使用相同端口的连接。点击「全部」重置筛选。标记只保留在内存中。
-4. 实时采集时暂停显示不会暂停收包。点击继续或停止会补齐暂存数据。自动滚动只在实时、未手动排序时跟随末行。清屏会删除列表、标记和暂存数据，关掉详情并重置筛选，不影响原文件或已打开的独立快照。单次采集的 3 万包或 64 MiB 上限及序号不会因清屏重置。
+## macOS
 
-## 快捷操作
+安装完整的 JDK 21 或更高版本，确保 `java`、`javac`、`jpackage` 可用。系统自带 libpcap 和 lsof。运行以下命令。
 
-Ctrl+L 清屏，Ctrl+P 暂停或继续显示，Ctrl+B 切换标记，Ctrl+O 打开，Ctrl+F 搜索，F1 帮助。搜索支持 TCP port:443、异常 DNS、请求、重置、ip:192.0.2.1、src:192.0.2.1、dst:192.0.2.2、id:3，多个条件空格组合。
+```bash
+java -version
+javac -version
+bash scripts/build.sh
+bash scripts/run.sh
+```
 
-## HTTP 明文请求
+实时采集需有访问 /dev/bpf 的权限。受管理的电脑请联系管理员配置适当权限。Apple Silicon 使用 ARM64 JDK，Intel 使用 x64 JDK。首次构建会按当前系统架构下载 OpenJFX。
 
+## 绿色版打包
 
-用“打开文件”载入 http-demo.pcap，点第 1 行，再点左下方“查看请求”。请求解析显示路径、主机、查询参数、头字段与格式化 JSON 或表单。原始报文页展示未脱敏 UTF-8 文本。解析页仅遮挡部分常见敏感字段，原文、HEX、抓包导出均可能含隐私数据。
+在目标系统和目标架构上使用完整 JDK 构建。
 
-选择包含请求方法起始位置的 TCP 包。解析器从该包开始，使用已收集的同方向 TCP 段按序号拼接，处理普通乱序、重复段、Content-Length 和 chunked。弹窗为快照，采集尚未完成时请稍后重新打开。仅读取首个请求，单条最多 1 MiB，头部最多 64 KiB。起始段之前到达的后续段、IP 分片、缺包、冲突重传、连接复用或同一包内的下一请求可能无法正确还原。未解密 HTTPS，不支持 HTTP/2、HTTP/3、压缩解码、二进制正文文本还原。JSON 仅缩进显示，不做语法校验。
+```bash
+bash scripts/package.sh
+```
 
+Linux 生成 `dist/linux/NetCat` 或 `dist/linux-aarch64/NetCat`。保留整个目录，运行其中的 `bin/NetCat`。macOS 生成 `dist/mac/NetCat.app` 或 `dist/mac-aarch64/NetCat.app`。分发时保留整个 .app。应用包含 Java 运行时，系统 libpcap、lsof 和桌面库仍由目标系统提供。
 
-## 使用
+构建脚本会从 Maven Central 下载对应平台的 OpenJFX 21.0.5。已下载的依赖保存在 .build 目录。生成的应用尚未签名。公开分发 macOS 版本时需自行处理签名和公证。脚本拒绝覆盖已存在的应用镜像。
 
-完整解压到新的文件夹。使用源码包中已编译的程序需 Java 21 或更高版本，双击 run.bat 可离线查看 PCAP / PCAPNG 文件。实时采集请关闭普通实例，右键 run.bat 或安装后的 NetCat.exe，选择“以管理员身份运行”。请选择有相应地址的联网网卡，仅分析自己获授权的通信。启动后在浏览器访问自己的应用，停止后可筛选或导出。错误 10013 通常与权限有关。
+## Windows
 
-## 采集范围
+完整 JDK 21 和 Inno Setup 6.5+ 可用于生成安装包。双击 `run.bat` 启动工程中的预编译 JAR。运行 `package.bat` 生成绿色版，使用 `Make-NetCat.bat` 或 `make-setup.bat` 生成安装包。抓包时以管理员身份运行。
 
-IPv4 单独模式沿用 Winsock。IPv6 与双栈模式使用 Windows Packet Monitor 实时 API，依赖系统版本、权限及网卡支持。系统流枚举网卡数据源，程序只保留源或目的地址匹配所选接口启动时地址集合的 Ethernet / 原始 IP 报文，不匹配的数据不会进入列表或文件。多接口同地址、虚拟网卡或 VPN 可能出现重复，地址变化后需重新启动。单帧上限 9000 字节，时间戳为本机读取时间。高负载可能丢包。无此 API 时可用 IPv4 单独模式和双栈离线分析。程序不会安装驱动。
+## 快速使用
 
-## 生成安装程序
+1. 打开「异常练习」并点击「异常」，选中一行查看解释。
+2. 打开「HTTP 请求练习」，双击首包查看 HTTP 请求及原文。也可拖入 PCAP/PCAPNG。
+3. 实时采集前取得系统权限，选择网卡，然后在本机应用中产生通信。
+4. 查看程序列，悬停可见 PID、方向与匹配依据。右键按程序或 PID 筛选。
 
-1. 构建电脑准备 x64 完整 JDK 21 或更高版本和 [Inno Setup 6.5 或更新的 6.x](https://jrsoftware.org/isdl.php)。将工程完整解压到可写目录。脚本从 JAVA_HOME、java.home 和常用安装目录查找 JDK，仅在构建过程中调整 PATH。
-2. 直接在 Inno Setup 6.5+ 打开 NetCat.iss，选择编译，或双击 make-setup.bat。每次编译都会调用 package.bat 构建应用和私有运行时，再收集 dist 目录。请勿同时运行两种方式。编译期间控制台可能隐藏，查看工程根目录 NetCat-build.log 可了解进度。旧 dist/NetCat 和 stage 会重命名备份。若失败，请先查看日志中的第一条错误。
-3. 生成 output/NetCat-Setup-2.2.0-x64.exe。仅向使用者提供此 EXE 即可。发布前检查构建 JDK 的再分发条款并在干净的 Windows x64 机器上验证。工程未配置签名证书。
+支持清屏、暂停显示、自动滚动、标记、分析概览、IPv6 诊断、CSV、PCAPNG 和匿名统计导出。Ctrl+L 清屏，Ctrl+F 搜索，Ctrl+P 暂停显示，Ctrl+B 标记，F1 帮助。
 
-## 使用技巧
+## 分析限制
 
-- 输入 DNS example.org、TCP port:443、HTTP 404 或 异常 TCP。空格表示同时满足，普通文本为子串，端口为精确匹配。点击列头排序。
-- 异常提示包括 DNS 非零响应码、TCP RST、HTTP 4xx/5xx、截断或部分格式错误，仅作排查线索。HTTPS 不解密，明文 HTTP 请求可按上述条件重组。
-- 停止后可导出当前筛选结果。CSV 按表格顺序，PCAPNG 按采集顺序，保留报文字节，时间精度为毫秒，重建接口块，不保留原注释和其他元数据。
-- 支持经典 PCAP 和常见 PCAPNG 增强包块。主要针对以太网、IPv4/IPv6 基础头、TCP/UDP、UDP DNS、明文 HTTP/1、ICMP。扩展头、部分链路和分片仅提供有限信息。单次最多 30000 包或 64 MiB 报文字节，单块最大 4 MiB，HEX 预览前 4096 字节。高速流量可能丢包。
+- TCP 使用连接表匹配，UDP 使用端口推测。Unix 的 lsof 只能看到当前权限允许访问的进程，短连接可能遗漏。Linux 桌面图标仅尝试匹配常见 .desktop 和 PNG 图标。读取失败时显示占位符。代理、VPN 和浏览器网络进程可能代其他应用通信。
+- 实时采集最多 30,000 包或 64 MiB。Unix 支持 Ethernet、NULL、RAW、Linux cooked v1/v2 链路。只展示所选网卡本机 IP 相关报文。
+- 支持明文 HTTP/1.x 请求重组及部分 IPv6 扩展头。不解密 HTTPS，不支持 HTTP/2、HTTP/3 请求解析或 IP 分片重组。
+- PCAPNG 不保存程序归属。离线文件无法还原历史 PID。原始报文可能包含敏感信息，请在授权范围内采集并审查导出内容。
 
-## 开发
+## 开发与验证
 
-build.bat 离线编译并执行六组测试。package.bat 在 Windows JDK 21 下生成 dist/NetCat/NetCat.exe 和运行时，分发需保留整个文件夹。可选 Maven 开发启动命令 mvn javafx:run。sample.py 仅用于重新生成演示文件。
+`bash scripts/build.sh` 编译并运行七组测试。Windows 使用 `build.bat`。测试覆盖离线文件、HTTP、IPv6、进程匹配和 Unix 适配。真实网卡权限、macOS 图标与系统打包需在对应机器验证。
 
-随附 OpenJFX 21.0.5 Windows x64 base、graphics、controls 原版 JAR，来自 Maven Central，GPL v2 + Classpath Exception 见 LICENSE-OpenJFX.txt，源码 https://github.com/openjdk/jfx21u/tree/21.0.5%2B11 。另附 JNA 5.17.0，见 LICENSE-JNA.txt。
-
-CaptureTest.java 采用模拟接口验证收发过滤及关闭。需在 Windows 真机上另外验证网卡和安装器。
-"# NetCat" 
-"# NetCat" 
+OpenJFX 和 JNA 的许可文件见 LICENSE-OpenJFX.txt 与 LICENSE-JNA.txt。

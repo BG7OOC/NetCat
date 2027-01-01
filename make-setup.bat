@@ -9,7 +9,7 @@ if not defined ISCC (
  goto fail
 )
 "%ISCC%" NetCat.iss || goto fail
-echo Ready: output\NetCat-Setup-2.2.0-x64.exe
+echo Ready: output\NetCat-Setup-2.3.0-x64.exe
 pause
 exit /b 0
 :fail

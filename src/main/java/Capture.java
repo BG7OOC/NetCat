@@ -24,11 +24,13 @@ final class Capture {
  final Winsock api;
  Capture(Winsock api){this.api=api;}
  static Capture connect()throws IOException{
-  if(!com.sun.jna.Platform.isWindows()||Native.POINTER_SIZE!=8)throw new IOException("实时采集需要 Windows x64");
+  if(PlatformOS.unix())return new Capture(null);
+  if(!PlatformOS.windows()||Native.POINTER_SIZE!=8)throw new IOException("实时采集需要 Windows x64");
   var path=Path.of(System.getenv("SystemRoot"),"System32","ws2_32.dll");
   return new Capture(Native.load(path.toString(),Winsock.class));
  }
  List<Device> devices()throws IOException{
+  if(PlatformOS.unix())return UnixCapture.devices();
   List<Device> result=new ArrayList<>();
   for(var nic:Collections.list(NetworkInterface.getNetworkInterfaces())){
    if(!nic.isUp()||nic.isLoopback())continue;
@@ -65,6 +67,7 @@ final class Capture {
  }
  void read(String device,BooleanSupplier stopped,Consumer<Packet> emit)throws IOException{
   if(device.startsWith("dual/")||device.startsWith("v6/")){Monitor.run(device,stopped,emit);return;}
+  if(device.startsWith("unix/")){UnixCapture.connect().read(device,stopped,emit);return;}
   byte[] addr=InetAddress.getByName(device).getAddress();
   if(addr.length!=4)throw new IOException("仅支持本机 IPv4");
   byte[] sa=new byte[16];sa[0]=2;System.arraycopy(addr,0,sa,4,4);

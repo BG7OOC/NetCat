@@ -87,7 +87,7 @@ final class Insights {
    if(p.warn){errors++;issues.merge(reason(p),1,Integer::sum);}
    if(!privateMode&&!p.transport.isEmpty())flows.merge(flow(p),(long)p.len,Long::sum);
   }
-  StringBuilder b=new StringBuilder("NetCat 2.2   /   当前筛选结果\n\n");
+  StringBuilder b=new StringBuilder("NetCat 2.3   /   当前筛选结果\n\n");
   if(rows.isEmpty())return b.append("没有匹配的数据。请清除筛选或加载示例。").toString();
   b.append(String.format(Locale.ROOT,"%d 包     %,d 字节     时间跨度 %.3f 秒     %d 条提示\n",rows.size(),total,(high-low)/1000d,errors));
   b.append(IPv6.totals(rows)+"\n");b.append("\n协议分布  ·  按识别出的最高层统计\n");

@@ -20,14 +20,17 @@ final class AppIcons {
   return b;
  }
  Image get(String path,Runnable refresh){
-  if(path.isBlank()||!path.matches("^[a-zA-Z]:.*"))return null;
+  if(path.isBlank()||!(PlatformOS.windows()?path.matches("^[a-zA-Z]:.*"):path.startsWith("/")))return null;
   if(cache.containsKey(path))return cache.get(path);
   if(loading.add(path)){
    javax.swing.SwingUtilities.invokeLater(()->{
     BufferedImage b=null;
     try{
      File f=new File(path);
-     if(f.isFile())b=draw(FileSystemView.getFileSystemView().getSystemIcon(f));
+     if(PlatformOS.mac()){int app=path.indexOf(".app/");if(app>=0)f=new File(path.substring(0,app+4));}
+     b=DesktopIcons.find(path);
+     if(b==null&&f.exists())b=draw(FileSystemView.getFileSystemView().getSystemIcon(f));
+     if(b!=null&&(b.getWidth()!=20||b.getHeight()!=20))b=draw(new javax.swing.ImageIcon(b));
     }catch(Exception|LinkageError ignored){}
     BufferedImage src=b;
     Platform.runLater(()->{

@@ -121,7 +121,7 @@ public class NetCat extends Application {
   bind(scene,"Ctrl+P",this::togglePause);bind(scene,"Ctrl+B",markBtn::fire);
   scene.setOnDragOver(e->{if(!busy&&e.getDragboard().hasFiles())e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);e.consume();});
   scene.setOnDragDropped(e->{boolean ok=!busy&&e.getDragboard().hasFiles();if(ok)load(e.getDragboard().getFiles().getFirst(),null);e.setDropCompleted(ok);e.consume();});
-  stage.setScene(scene);stage.setMinWidth(960);stage.setMinHeight(530);stage.setTitle("NetCat  2.2");stage.show();
+  stage.setScene(scene);stage.setMinWidth(960);stage.setMinHeight(530);stage.setTitle("NetCat  2.3");stage.show();
   ticks=new Timeline(new KeyFrame(Duration.millis(250),e->drain()));ticks.setCycleCount(Animation.INDEFINITE);ticks.play();summary();
  }
  final AppIcons appIcons=new AppIcons();
@@ -309,7 +309,7 @@ public class NetCat extends Application {
   选择「异常练习」再点「异常」，选中一行看左下角的解释。双击 HTTP 请求起始行可看参数和正文。
 
   2   分析自己的网络
-  以管理员身份打开，点「开始抓包」，选双栈、IPv6 或 IPv4，没有双栈选项时点「IPv6 诊断」，重现问题后停止。仅采集有权分析的通信。HTTPS 正文通常已加密。
+  按系统要求取得抓包权限，点「开始抓包」，Windows 可选双栈、IPv6 或 IPv4，Linux 和 macOS 选择网卡，重现问题后停止。仅采集有权分析的通信。HTTPS 正文通常已加密。
 
   3   缩小范围
   例如 TCP port:443、ip:192.0.2.1、src:192.0.2.1、id:3。空格表示同时满足。右键可标记或只看同一组通信。点「全部」恢复。
@@ -336,7 +336,7 @@ public class NetCat extends Application {
     Platform.runLater(()->{
      lock(false);state.setText("就绪");if(cancelled)return;
      if(options.isEmpty()){state.setText("未发现可用网卡，请点击 IPv6 诊断检查系统支持");return;}
-     var dialog=new ChoiceDialog<>(options.getFirst(),options);dialog.initOwner(window);dialog.setTitle("选择网卡");dialog.setHeaderText("仅保留所选本机地址的收发流量，需要管理员权限。");
+     var dialog=new ChoiceDialog<>(options.getFirst(),options);dialog.initOwner(window);dialog.setTitle("选择网卡");dialog.setHeaderText("仅保留所选本机地址的收发流量，抓包需要系统权限。");
      dialog.setResizable(true);dialog.getDialogPane().setPrefWidth(720);dialog.showAndWait().ifPresent(s->load(null,s.name()));
     });
    }catch(Exception | LinkageError ex){Platform.runLater(()->{lock(false);state.setText(ex.toString());});}
@@ -363,6 +363,7 @@ public class NetCat extends Application {
    String result=file==null?"采集结束":file.getName()+"   ·   已读取";
    try{
     Owners owners=file==null?Owners.open(nic):null;
+    try {
     Consumer<Packet> emit=p->{
      if(cancelled)throw new CancellationException();
      if(owners!=null)p.owner=owners.lookup(p);
@@ -370,6 +371,7 @@ public class NetCat extends Application {
     };
     if(file==null)capture.read(nic,()->cancelled,emit);
     else try(InputStream in=Files.newInputStream(file.toPath())){Packet.parse(in,emit);}
+    } finally {if(owners instanceof UnixOwners unix)unix.close();}
    }catch(Exception | LinkageError e){result="读取中断 "+e;}
    String message=cancelled?"已停止":result;
    Platform.runLater(()->{paused=false;drain();live=false;lock(false);state.setText(message);});

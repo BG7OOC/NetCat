@@ -3,3 +3,8 @@ output/
 dist/
 stage*/
 *.log
+.build/
+dist/
+stage/
+stage-old-*/
+classes/

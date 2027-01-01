@@ -6,7 +6,7 @@ import com.sun.jna.ptr.*;
 import com.sun.jna.win32.StdCallLibrary;
 
 // Per-session, single producer. Cache each address family / transport separately.
-final class Owners {
+class Owners {
  interface Tables extends StdCallLibrary {
   int GetExtendedTcpTable(Pointer rows,IntByReference size,int sorted,int family,int kind,int reserved);
   int GetExtendedUdpTable(Pointer rows,IntByReference size,int sorted,int family,int kind,int reserved);
@@ -21,6 +21,7 @@ final class Owners {
  long expires;
  Owners(Tables api,Set<String> addrs){this.api=api;local=addrs;}
  static Owners open(String nic){
+  if(PlatformOS.unix())return UnixOwners.open(nic);
   try{
    var addresses=new HashSet<String>();
    if(nic.contains("/")){

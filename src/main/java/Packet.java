@@ -35,6 +35,7 @@ class Packet {
   }else if(link==101||link==228||link==229)type=u(0)>>4==6?34525:2048;
   else if(link==0||link==108){i=4;type=u(i)>>4==6?34525:2048;}
   else if(link==113){type=w(14);i=16;}
+  else if(link==276){type=w(0);i=20;}
   else{info="链路类型 "+link;return;}
   int p;end=data.length;
   if(type==2048){version=4;
