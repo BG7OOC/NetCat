@@ -10,7 +10,7 @@
 #if !FileExists(Root + "dist\NetCat\NetCat.exe") || !FileExists(Root + "dist\NetCat\app\NetCat.jar") || !FileExists(Root + "dist\NetCat\runtime\bin\server\jvm.dll")
   #error 应用或运行时不完整，请检查 NetCat-build.log 并重新构建。
 #endif
-#define Ver "2.3.0"
+#define Ver "3.0.0"
 [Setup]
 AppId={{5B9EE14E-243E-4074-B1CF-B8B15CA34429}
 AppName=NetCat

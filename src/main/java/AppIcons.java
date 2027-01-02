@@ -20,6 +20,7 @@ final class AppIcons {
   return b;
  }
  Image get(String path,Runnable refresh){
+  if(System.getProperty("org.graalvm.nativeimage.imagecode")!=null)return null;
   if(path.isBlank()||!(PlatformOS.windows()?path.matches("^[a-zA-Z]:.*"):path.startsWith("/")))return null;
   if(cache.containsKey(path))return cache.get(path);
   if(loading.add(path)){

@@ -16,6 +16,7 @@ import java.nio.file.*;
 import java.util.concurrent.*;
 
 public class NetCat extends Application {
+ final Workbench work=new Workbench(this);
  Stage window;
  TableView<Packet> table=new TableView<>();
  ObservableList<Packet> all=FXCollections.observableArrayList();
@@ -54,7 +55,9 @@ public class NetCat extends Application {
   Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);
   stop.setId("stop");stop.managedProperty().bind(stop.visibleProperty());stop.setVisible(false);
   start.managedProperty().bind(start.visibleProperty());
-  HBox bar=new HBox(9,brand,space,btn("IPv6 诊断",this::diagnose),btn("帮助",this::help),open,btn("分析概览",this::inspect),exports,clear,pause,start,stop);bar.setAlignment(Pos.CENTER_LEFT);
+  MenuButton tools=new MenuButton("工具");
+  tools.getItems().addAll(item("请求与响应",work::pairs),item("分析概览",this::inspect),item("IPv6 诊断",this::diagnose),item("显示设置",work::settings),item("帮助",this::help));
+  HBox bar=new HBox(8,brand,space,open,btn("流量",work::dashboard),btn("截包",work::clip),btn("本机发包",work::lab),tools,exports,clear,pause,start,stop);bar.setAlignment(Pos.CENTER_LEFT);
   search.setPromptText("程序名、pid:1234、IP、端口或协议");HBox.setHgrow(search,Priority.ALWAYS);
   HBox filters=new HBox(6,search,leaveFlow);filters.setAlignment(Pos.CENTER_LEFT);
   filters.getChildren().add(btn("全部",this::resetFilter));
@@ -121,7 +124,9 @@ public class NetCat extends Application {
   bind(scene,"Ctrl+P",this::togglePause);bind(scene,"Ctrl+B",markBtn::fire);
   scene.setOnDragOver(e->{if(!busy&&e.getDragboard().hasFiles())e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);e.consume();});
   scene.setOnDragDropped(e->{boolean ok=!busy&&e.getDragboard().hasFiles();if(ok)load(e.getDragboard().getFiles().getFirst(),null);e.setDropCompleted(ok);e.consume();});
-  stage.setScene(scene);stage.setMinWidth(960);stage.setMinHeight(530);stage.setTitle("NetCat  2.3");stage.show();
+  work.restore();
+  bind(scene,"Ctrl+E",work::clip);bind(scene,"Ctrl+M",work::lab);bind(scene,"Ctrl+J",work::pairs);
+  stage.setScene(scene);stage.setMinWidth(960);stage.setMinHeight(530);stage.setTitle("NetCat  3.0");stage.show();
   ticks=new Timeline(new KeyFrame(Duration.millis(250),e->drain()));ticks.setCycleCount(Animation.INDEFINITE);ticks.play();summary();
  }
  final AppIcons appIcons=new AppIcons();
@@ -320,11 +325,19 @@ public class NetCat extends Application {
   5   保存结果
   停止后可导出原始包或列表。两者可能含隐私信息，分享时优先使用匿名统计。
 
+  Ctrl+E 截包   Ctrl+M 本机发包   Ctrl+J 请求与响应
   Ctrl+O 打开   Ctrl+F 搜索   Ctrl+L 清屏
   Ctrl+P 暂停显示   Ctrl+B 标记   F1 帮助
   """);a.getDialogPane().setPrefWidth(520);a.show();
  }
- void demoFile(String name){load(new File(System.getProperty("netcat.dir","."),name),null);}
+ void demoFile(String name){
+  File f=new File(System.getProperty("netcat.dir","."),name);
+  if(!f.isFile())try(var in=getClass().getResourceAsStream("/"+name)){
+   if(in==null)throw new IOException("缺少演示文件");
+   f=File.createTempFile("netcat-",name);f.deleteOnExit();Files.copy(in,f.toPath(),StandardCopyOption.REPLACE_EXISTING);
+  }catch(IOException e){state.setText(e.getMessage());return;}
+  load(f,null);
+ }
  void bind(Scene s,String key,Runnable r){s.getAccelerators().put(javafx.scene.input.KeyCombination.keyCombination(key),r);}
  void lock(boolean value){busy=value;example.setDisable(value);clear.setDisable(value&&!live);pause.setVisible(live);open.setDisable(value);demo.setDisable(value);start.setVisible(!value);stop.setVisible(value);stop.setDisable(!value);exports.setDisable(value||view.isEmpty());}
  void choose(){
@@ -343,7 +356,7 @@ public class NetCat extends Application {
   });
  }
  void cancel(){cancelled=true;}
- public void stop(){cancel();}
+ public void stop(){cancel();work.persist();}
  void load(File file,String nic){
   if(busy)return;
   if(file!=null&&!file.isFile()){state.setText("文件不存在 "+file);return;}

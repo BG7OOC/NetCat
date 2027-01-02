@@ -8,3 +8,4 @@ dist/
 stage/
 stage-old-*/
 classes/
+target/

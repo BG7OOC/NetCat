@@ -17,7 +17,7 @@ class UiCheck{
     n.togglePause();assert n.all.size()==10;
     n.clearRows();assert n.detail.getText().isEmpty()&&n.view.isEmpty()&&n.live&&n.marks.isEmpty();
     n.pending.addAll(packets);n.drain();assert n.view.size()==5;
-    n.inspect();n.help();n.showRequest();System.out.println("FX OK");System.exit(0);
+    n.work.settings();n.work.pairs();n.work.clip();n.work.dashboard();n.work.lab();n.inspect();n.help();n.showRequest();System.out.println("FX OK");System.exit(0);
    }catch(Throwable t){t.printStackTrace();System.exit(1);}
   });
  }

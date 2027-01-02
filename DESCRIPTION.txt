@@ -1,1 +1,1 @@
-NetCat 是支持 Windows、Ubuntu、Debian 和 macOS 的中文网络分析工具，提供 IPv4/IPv6 采集、本机程序识别、HTTP 请求解析和 PCAP/PCAPNG 分析。
+NetCat 3.0 是中文 Java 网络分析工具，支持本机流量分析、IPv6、程序归属、请求响应配对、PCAPNG 截取和本机 TCP/UDP 调试，提供跨平台桌面构建脚本和 GraalVM 原生命令行工具。

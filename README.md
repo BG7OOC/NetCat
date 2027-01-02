@@ -1,4 +1,35 @@
-# NetCat 2.3
+# NetCat 3.0
+
+## 先选版本
+
+- Windows 桌面开发版在解压后用 JDK 21 运行 run.bat。lib 内为 Windows x64 依赖。通过 package.bat 生成带运行时的便携目录，分发时保留整个目录。NetCat.iss 生成单文件安装包，安装后仍有 JVM。
+- Linux x64 桌面包解压后运行 ./NetCat/bin/NetCat。需要图形桌面及 GTK，已包含 Java 运行时。
+- NetCatCLI 是独立的原生命令行程序，可离线分析、筛选、导出、运行本机回显测试。没有图形窗口或实时采集功能。解压 Linux 命令行包并进入目录后运行以下命令。
+
+```bash
+./NetCatCLI --echo
+./NetCatCLI demo.pcapng
+./NetCatCLI demo.pcapng DNS dns-only.pcapng
+```
+
+输出文件必须尚不存在。控制台明细可能包含域名、地址和请求内容。离线分析会把数据读入内存，请优先使用小文件。
+
+## 新手体验
+
+1. 打开异常练习，按 Ctrl+J 查看 DNS 和 HTTP 请求、响应、耗时，选择记录后定位请求。配对使用当前筛选结果，按端点、DNS 事务 ID 或 HTTP 顺序估算。缺包、乱序、重传或加密都会影响结果。
+2. 用 Ctrl+B 标记报文，再按 Ctrl+E。按原始序号范围或仅标记项保存 PCAPNG。截包使用窗口打开时的快照，不会拦截或改写正在传输的流量。
+3. 用 Ctrl+M 打开本机发包。保留端口 0，选择 TCP 或 UDP 并发送一次即可回显。也可输入自有服务的本机端口。仅限 127.0.0.1，支持 UTF-8 和 HEX，每次最多 8192 字节。TCP 只显示首次读取到的数据。
+4. 点击「流量」，观察近 60 秒变化。上下行只统计已识别方向的包。离线模式以最后一个包的时间为准。
+5. 在显示设置调整行高、字号和显示列。直接拖动表头和分隔线调整顺序与宽度。布局保存于用户目录的 .netcat/display.properties。
+
+## 原生编译与自动构建
+
+使用 GraalVM Community JDK 21 并将其 bin 放入 PATH。Windows 需要 Visual Studio 的 C++ 桌面工具和 Windows SDK，在 x64 Native Tools 命令行运行 native\cli.bat，产物为 target\NetCatCLI.exe。Linux 和 macOS 需要系统 C 工具链，运行 bash native/cli.sh。不同平台分别编译。
+
+桌面原生编译为实验功能。准备 Maven 与兼容 GluonFX 的 GraalVM，设置 GRAALVM_HOME，执行 native\desktop.bat 或 bash native/desktop.sh。此路径跳过 Swing 系统图标读取。JavaFX 静态库、JNA 动态代理、JNI 与系统采集接口仍需逐平台验证，不能保证生成独立单文件。
+
+在 GitHub 仓库根目录保留 .github/workflows/native.yml 和 pom.xml。进入 Actions → NetCat builds → Run workflow。默认构建 Windows、Linux 和 macOS 的命令行原生版及带运行时桌面版。勾选 experimental_gui 可额外尝试 Windows 原生桌面编译。推送 v 开头的标签也可触发常规构建。产物在该次运行的 Artifacts 中，不会自动发布。Windows 安装包任务使用 Inno Setup 6。
+
 
 中文桌面网络分析工具，使用 Java 21、JavaFX 和 JNA。支持 Windows、Ubuntu、Debian、macOS，提供实时本机流量分析和 PCAP/PCAPNG 离线查看。
 
@@ -76,6 +107,6 @@ Linux 生成 `dist/linux/NetCat` 或 `dist/linux-aarch64/NetCat`。保留整个�
 
 ## 开发与验证
 
-`bash scripts/build.sh` 编译并运行七组测试。Windows 使用 `build.bat`。测试覆盖离线文件、HTTP、IPv6、进程匹配和 Unix 适配。真实网卡权限、macOS 图标与系统打包需在对应机器验证。
+`bash scripts/build.sh` 编译并运行八组测试。Windows 使用 `build.bat`。测试覆盖离线文件、HTTP、IPv6、进程匹配和 Unix 适配。真实网卡权限、macOS 图标与系统打包需在对应机器验证。
 
 OpenJFX 和 JNA 的许可文件见 LICENSE-OpenJFX.txt 与 LICENSE-JNA.txt。

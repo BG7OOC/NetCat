@@ -13,7 +13,7 @@ if [ -e "$dest/NetCat" ] || [ -e "$dest/NetCat.app" ]; then
  echo "Move the existing $dest application before packaging." >&2; exit 1
 fi
 mkdir -p "$dest"
-jpackage --type app-image --name NetCat --app-version 2.3.0 \
+jpackage --type app-image --name NetCat --app-version 3.0.0 \
  --input "$out/input" --dest "$dest" --main-jar NetCat.jar --main-class Launcher \
  --java-options "--enable-native-access=ALL-UNNAMED" \
  --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.charsets,jdk.localedata

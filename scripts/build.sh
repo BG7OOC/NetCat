@@ -6,7 +6,7 @@ lib=".build/$platform/lib"
 out=".build/$platform"
 mkdir -p "$out/classes" "$out/input"
 javac --release 21 -encoding UTF-8 --module-path "$lib" --add-modules javafx.controls,com.sun.jna -d "$out/classes" src/main/java/*.java *Test.java
-for test in Test CaptureTest HttpTest InsightsTest IPv6Test OwnersTest UnixTest; do
+for test in Test CaptureTest HttpTest InsightsTest IPv6Test OwnersTest UnixTest WorkbenchTest; do
  java -ea --module-path "$lib" --add-modules javafx.controls,com.sun.jna -cp "$out/classes" "$test"
 done
 cp "$lib/"*.jar "$out/input/"
